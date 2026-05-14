@@ -1,7 +1,13 @@
-import asyncio
 import os
+import asyncio
 
 from dotenv import load_dotenv
+
+from rag.pdf_loader import load_pdf
+from rag.chunker import chunk_text
+from rag.embedder import create_embedding
+
+from vector_db.chroma_store import collection
 
 from google.adk.agents import LlmAgent
 from google.adk.runners import Runner
@@ -9,30 +15,149 @@ from google.adk.sessions import InMemorySessionService
 
 from google.genai.types import Content, Part
 
+# -----------------------------
+# LOAD ENV VARIABLES
+# -----------------------------
+
 load_dotenv()
 
-# -----------------------------------
-# AGENT
-# -----------------------------------
+# -----------------------------
+# LOAD ALL PDFs
+# -----------------------------
 
-agent = LlmAgent(
-    name="KnowledgeBot",
-    model="gemini-flash-latest",
-    instruction="You are a helpful assistant."
+all_chunks = []
+
+upload_folder = "uploads"
+
+for file_name in os.listdir(upload_folder):
+
+    if file_name.endswith(".pdf"):
+
+        file_path = os.path.join(
+            upload_folder,
+            file_name
+        )
+
+        print(f"Loading PDF: {file_name}")
+
+        text = load_pdf(file_path)
+
+        chunks = chunk_text(text)
+
+        for chunk in chunks:
+
+            all_chunks.append({
+                "text": chunk,
+                "source": file_name
+            })
+
+print(f"Total Chunks Created: {len(all_chunks)}")
+
+# -----------------------------
+# CREATE EMBEDDINGS ONLY ONCE
+# -----------------------------
+
+if collection.count() == 0:
+
+    print("Creating embeddings...")
+
+    for index, chunk_data in enumerate(all_chunks):
+
+        embedding = create_embedding(
+            chunk_data["text"]
+        )
+
+        collection.add(
+            ids=[str(index)],
+            documents=[chunk_data["text"]],
+            embeddings=[embedding],
+            metadatas=[
+                {
+                    "source": chunk_data["source"]
+                }
+            ]
+        )
+
+    print("Embeddings Stored Successfully")
+
+else:
+
+    print("Using Existing ChromaDB")
+
+# -----------------------------
+# USER QUESTION
+# -----------------------------
+
+question = input("\nEnter your question: ")
+
+# -----------------------------
+# CREATE QUERY EMBEDDING
+# -----------------------------
+
+query_embedding = create_embedding(question)
+
+# -----------------------------
+# SEARCH CHROMADB
+# -----------------------------
+
+results = collection.query(
+    query_embeddings=[query_embedding],
+    n_results=8
 )
 
-# -----------------------------------
-# SESSION SERVICE
-# -----------------------------------
+retrieved_docs = results["documents"][0]
+retrieved_metadata = results["metadatas"][0]
+
+# -----------------------------
+# BUILD CONTEXT
+# -----------------------------
+
+context = ""
+
+for i in range(len(retrieved_docs)):
+
+    context += f"Source: {retrieved_metadata[i]['source']}\n"
+    context += retrieved_docs[i]
+    context += "\n\n"
+
+# -----------------------------
+# FINAL PROMPT
+# -----------------------------
+
+prompt = f"""
+Answer ONLY from the provided context.
+
+If answer is not available, say:
+'Information not found.'
+
+Context:
+{context}
+
+Question:
+{question}
+"""
+
+# -----------------------------
+# CREATE ADK AGENT
+# -----------------------------
+
+agent = LlmAgent(
+    name="RAGBot",
+    model="gemini-flash-latest",
+    instruction="""
+    You are a helpful AI assistant.
+    Answer only from the provided context.
+    """
+)
+
+# -----------------------------
+# SESSION SETUP
+# -----------------------------
 
 session_service = InMemorySessionService()
 
 APP_NAME = "rag_app"
 USER_ID = "manorma"
-
-# -----------------------------------
-# RUNNER
-# -----------------------------------
 
 runner = Runner(
     agent=agent,
@@ -40,36 +165,30 @@ runner = Runner(
     session_service=session_service
 )
 
-# -----------------------------------
-# MAIN
-# -----------------------------------
+# -----------------------------
+# RUN AGENT
+# -----------------------------
 
-async def main():
+async def run_agent():
 
-    # CREATE SESSION
     session = await session_service.create_session(
         app_name=APP_NAME,
         user_id=USER_ID
     )
 
-    print("Session Created:", session.id)
-
-    # USER QUERY
-    query = "What is Artificial Intelligence?"
-
     message = Content(
         role="user",
-        parts=[Part(text=query)]
+        parts=[Part(text=prompt)]
     )
 
-    # RUN AGENT
     events = runner.run_async(
         user_id=USER_ID,
         session_id=session.id,
         new_message=message
     )
 
-    # STREAM RESPONSE
+    print("\nAI Answer:\n")
+
     async for event in events:
 
         if event.content and event.content.parts:
@@ -78,6 +197,9 @@ async def main():
 
                 if hasattr(part, "text") and part.text:
                     print(part.text)
-print(os.getenv("GOOGLE_API_KEY"))
-# RUN
-asyncio.run(main())
+
+# -----------------------------
+# START APPLICATION
+# -----------------------------
+
+asyncio.run(run_agent())

@@ -1,2 +1,12 @@
-# pdf_loader.py
-# Placeholder for PDF loading logic
+from pypdf import PdfReader
+
+def load_pdf(path):
+
+    reader = PdfReader(path)
+
+    text = ""
+
+    for page in reader.pages:
+        text += page.extract_text()
+
+    return text
