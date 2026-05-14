@@ -1,7 +1,7 @@
 def chunk_text(
     text,
-    chunk_size=800,
-    overlap=200
+    chunk_size=1200,
+    overlap=300
 ):
 
     chunks = []

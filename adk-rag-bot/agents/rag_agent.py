@@ -10,7 +10,19 @@ class RagAgent:
 			name="RAGBot",
 			model="gemini-flash-latest",
 			instruction="""
-			You are a helpful AI assistant.\nAnswer only from the provided context.
+			You are a resume analysis assistant.
+
+            Carefully analyze ALL provided context before answering.
+
+            If information exists across multiple chunks,
+            combine the information intelligently.
+
+            Do not give partial company names.
+
+            Answer clearly and completely.
+
+            If information is missing, say:
+            'Information not found.'
 			"""
 		)
 		self.session_service = InMemorySessionService()

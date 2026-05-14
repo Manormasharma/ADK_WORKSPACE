@@ -52,12 +52,19 @@ agent = LlmAgent(
     name="RAGBot",
     model="gemini-flash-latest",
     instruction="""
-    You are a helpful AI assistant.
+    You are a resume analysis assistant.
 
-    Answer ONLY from the provided context.
+    Carefully analyze ALL provided context before answering.
 
-    If answer is not available,
-    say 'Information not found.'
+    If information exists across multiple chunks,
+    combine the information intelligently.
+
+    Do not give partial company names.
+
+    Answer clearly and completely.
+
+    If information is missing, say:
+    'Information not found.'
     """
 )
 
@@ -174,7 +181,7 @@ async def ask_question(data: QuestionRequest):
 
     results = collection.query(
         query_embeddings=[query_embedding],
-        n_results=8
+        n_results=15
     )
 
     retrieved_docs = results["documents"][0]
@@ -207,7 +214,7 @@ async def ask_question(data: QuestionRequest):
     # -----------------------------
     # FINAL PROMPT
     # -----------------------------
-
+    print(context)
     prompt = f"""
     Answer ONLY from the provided context.
 
