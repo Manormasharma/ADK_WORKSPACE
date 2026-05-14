@@ -1,19 +1,11 @@
 import os
 import asyncio
-
 from dotenv import load_dotenv
-
 from rag.pdf_loader import load_pdf
 from rag.chunker import chunk_text
 from rag.embedder import create_embedding
-
 from vector_db.chroma_store import collection
-
-from google.adk.agents import LlmAgent
-from google.adk.runners import Runner
-from google.adk.sessions import InMemorySessionService
-
-from google.genai.types import Content, Part
+from agents.rag_agent import RagAgent
 
 # -----------------------------
 # LOAD ENV VARIABLES
@@ -153,65 +145,12 @@ Question:
 """
 
 # -----------------------------
-# CREATE ADK AGENT
-# -----------------------------
-
-agent = LlmAgent(
-    name="RAGBot",
-    model="gemini-flash-latest",
-    instruction="""
-    You are a helpful AI assistant.
-    Answer only from the provided context.
-    """
-)
-
-# -----------------------------
-# SESSION SETUP
-# -----------------------------
-
-session_service = InMemorySessionService()
-
-APP_NAME = "rag_app"
-USER_ID = "manorma"
-
-runner = Runner(
-    agent=agent,
-    app_name=APP_NAME,
-    session_service=session_service
-)
-
-# -----------------------------
-# RUN AGENT
+# RUN AGENT (using agents/rag_agent.py)
 # -----------------------------
 
 async def run_agent():
-
-    session = await session_service.create_session(
-        app_name=APP_NAME,
-        user_id=USER_ID
-    )
-
-    message = Content(
-        role="user",
-        parts=[Part(text=prompt)]
-    )
-
-    events = runner.run_async(
-        user_id=USER_ID,
-        session_id=session.id,
-        new_message=message
-    )
-
-    print("\nAI Answer:\n")
-
-    async for event in events:
-
-        if event.content and event.content.parts:
-
-            for part in event.content.parts:
-
-                if hasattr(part, "text") and part.text:
-                    print(part.text)
+    rag_agent = RagAgent()
+    await rag_agent.answer(prompt)
 
 # -----------------------------
 # START APPLICATION
