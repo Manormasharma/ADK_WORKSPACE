@@ -1,1 +1,16 @@
+# Ignore uploads directory
+uploads/
+
+# Ignore environment variables
+.env
+
+# Ignore Python cache and virtual environments
+__pycache__/
+.venv/
+venv/
+.env*/
+
+# Ignore OS files
+*.DS_Store
+Thumbs.db
 .env
