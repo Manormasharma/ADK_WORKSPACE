@@ -9,7 +9,7 @@ __pycache__/
 
 # Environment Variables
 .env
-.venv
+.venv/
 
 # VS Code
 .vscode/
