@@ -40,7 +40,22 @@ for file_name in os.listdir(upload_folder):
 
         print(f"Loading PDF: {file_name}")
 
-        text = load_pdf(file_path)
+        # Skip empty files
+        if os.path.getsize(file_path) == 0:
+
+            print(f"Skipping empty PDF: {file_name}")
+
+            continue
+
+        try:
+
+            text = load_pdf(file_path)
+
+        except Exception as e:
+
+            print(f"Error loading {file_name}: {e}")
+
+            continue
 
         chunks = chunk_text(text)
 
@@ -50,7 +65,7 @@ for file_name in os.listdir(upload_folder):
                 "text": chunk,
                 "source": file_name
             })
-
+            
 print(f"Total Chunks Created: {len(all_chunks)}")
 
 # -----------------------------
