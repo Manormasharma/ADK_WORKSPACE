@@ -43,7 +43,13 @@ adk-rag-bot/
 	py -3.11 -m venv .venv
 	```
 
+
 - Activate the environment:
+	- Windows (PowerShell):
+		```powershell
+		Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+		.venv\Scripts\Activate.ps1
+		```
 	- Windows:
 		```
 		.venv\Scripts\activate
